@@ -49,7 +49,7 @@ body.imm #evo,body.imm .hint{display:none}
   <div class="stage">
     <canvas aria-label="二つの群体のライフゲーム"></canvas>
     <div class="veil" id="veil"><span>タップで始める</span></div>
-    <div id="evo"></div><div id="toast"></div>
+    <div id="toast"></div>
     <div class="hint" id="snd" style="bottom:1%;opacity:1"></div>
     <div class="hint" id="hint">皿に触れると種が落ちる／玉は指で弾ける</div>
   </div>
@@ -370,7 +370,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;const T=(now/
 /* ---------- 操作 ---------- */
 const $=id=>document.getElementById(id),fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 let lastIco=null;
-function ui(){evoUI();const d=dur();$('fill').style.width=$('knob').style.left=(clock/d*100)+'%';$('tm').textContent=`${fmt(clock)} / ${fmt(d)}`;
+function ui(){const d=dur();$('fill').style.width=$('knob').style.left=(clock/d*100)+'%';$('tm').textContent=`${fmt(clock)} / ${fmt(d)}`;
  if(lastIco!==playing){lastIco=playing;$('ico').innerHTML=playing?'<path d="M3 2h4v12H3zM9 2h4v12H9z"/>':'<path d="M4 2l10 6-10 6z"/>'}}
 function start(){if(!started){started=true;$('veil').style.opacity=0;setTimeout(()=>$('hint').style.opacity=0,6000)}if(clock>=dur()-.05)setTime(0);play()}
 $('play').addEventListener('click',()=>playing?pause():start());
@@ -401,7 +401,7 @@ function drop(freq,vol,len=.14){if(!actx||!master||actx.state!=='running')return
  f.type='lowpass';f.frequency.value=2400;f.Q.value=.3;
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.003);g.gain.exponentialRampToValueAtTime(.0001,t+len);
  o.connect(f);f.connect(g);g.connect(master);o.start(t);o.stop(t+len+.03)}
-function react(s){for(const [c,L] of s.evo)toast(`${c===1?PAL.n1:PAL.n2}が進化：${EVOTXT[L]}`,c)}
+function react(s){}
 function toast(msg,c){const el=$('toast');el.textContent=msg;el.style.color=css((c===1?PAL.c1:PAL.c2).map(v=>.55+v*.45));el.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>el.style.opacity=0,2600)}
 let lastEvo='';const css=a=>`rgb(${a.map(v=>Math.round(v*255)).join(',')})`;
 function evoUI(){const L=sim.lev,s=`<span class="c1" style="color:${css(PAL.c1)}">${PAL.n1} ${'●'.repeat(L[1])}${'○'.repeat(2-L[1])}</span>　<span class="c2" style="color:${css(PAL.c2)}">${PAL.n2} ${'●'.repeat(L[2])}${'○'.repeat(2-L[2])}</span>`;if(s!==lastEvo){lastEvo=s;$('evo').innerHTML='進化　'+s}}
