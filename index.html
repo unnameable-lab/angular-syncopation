@@ -12,8 +12,8 @@ main{position:relative;height:100svh;max-width:560px;margin:auto;display:grid;gr
 header{display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:2}
 h1{margin:0;font:italic 400 26px/1.1 Georgia,"Times New Roman",serif;letter-spacing:.04em}
 header small{color:#7f95a1;font-size:12px;letter-spacing:.14em;font-style:italic}
-.stage{position:relative;display:grid;place-items:center;min-height:0}
-canvas{width:min(100%,66svh);aspect-ratio:1;display:block;touch-action:manipulation;cursor:crosshair}
+.stage{position:relative;min-height:0;margin:0 -18px}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation;cursor:crosshair}
 .hint{position:absolute;left:0;right:0;bottom:6%;text-align:center;color:#8aa0ab;font-size:12px;letter-spacing:.12em;transition:opacity 1.2s;pointer-events:none}
 .veil{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;transition:opacity .8s}
 .veil span{border:1px solid #ffffff30;border-radius:999px;padding:10px 22px;letter-spacing:.3em;color:#dfe7ea;background:#03040b88;backdrop-filter:blur(6px);font-size:13px}
@@ -36,7 +36,7 @@ audio{display:none}
 #exit{position:fixed;top:max(12px,env(safe-area-inset-top));right:12px;z-index:5;display:none;background:#03040b88}
 body.imm header,body.imm footer{opacity:0;pointer-events:none}
 body.imm main{grid-template-rows:0 1fr 0;padding:0;max-width:none}
-body.imm canvas{width:min(100vw,100svh)}
+body.imm .stage{margin:0}
 body.imm #exit{display:grid}
 body.imm #evo,body.imm .hint{display:none}
 </style>
@@ -70,8 +70,7 @@ const score={"b":[[15,40,52],[31,75,84],[34,119,98],[45,155,105],[37,172,115],[6
 /* ---------- 群体（ロジックは元の版を踏襲、高速化のみ） ---------- */
 const EVO=[0,650,2100];// 食べた数で進化：Lv1=6つ並んでも生まれる(B36)、Lv2=玉が大きくなる
 const EVOTXT=['','6つ並んでも生まれるようになった','玉が大きくなった'];
-function activeCount(q){return q<.09?2:q<.24?4:q<.82?6:q<.88?4:q<.93?2:0}
-const ACT=[[0,3],[0,1,3,4],[0,1,2,3,4,5]];
+const APPEAR=[0,.006,.016,.022,.032,.038],FINALE=.855,ENDQ=.968;// 0〜4秒で6つが次々現れ、終盤は渦→一斉に消える
 class Tide{
  constructor(sc){this.s=sc;this.a=new Uint8Array(S);this.next=new Uint8Array(S);this.age=new Uint8Array(S);this.frame=-1;this.h=0;this.clock=0;this.rings=[];this.band=[0,0,0];this.seed=1964;
   this.balls=[[48,68,1,9],[54,120,1,6.5],[34,96,1,5],[132,62,2,9],[126,116,2,6.5],[148,92,2,5]].map(([x,y,c,r],i)=>({i,x,y,px:x,py:y,vx:0,vy:0,h:i*1.7,c,r,flash:0,chase:null,chaseT:0,on:i===0||i===3,s:i===0||i===3?1:0}));
@@ -79,19 +78,22 @@ class Tide{
   for(let j=0;j<7;j++)for(let k=0;k<2;k++){let x=k?139-j%2*7:40+j%2*7,y=54+j*11;this.plant(x,y,k+1,j%3?glider:acorn,k?-1:1,j%2?1:-1)}}
  plant(x,y,c,pattern=acorn,sx=1,sy=1){for(const [u,v] of pattern){let X=Math.round(x+sx*u),Y=Math.round(y+sy*v);if(Math.hypot(X-90,Y-90)>82)continue;let i=Y*N+X;this.a[i]=c;this.age[i]=0}}
  live(){return this.balls.filter(b=>b.on)}
- hit(t,k){let q=t/91.52;if(q>.92)return;const c=k%2+1;
+ hit(t,k){let q=t/91.52;if(q>=ENDQ-.004)return;const c=k%2+1;
+  if(q>=FINALE){const bs=this.balls.filter(b=>b.on);if(!bs.length)return;const b=bs[k%bs.length],a=this.random()*6.283;b.vx+=Math.cos(a)*55;b.vy+=Math.sin(a)*55;b.kick=5;b.flash=1;this.rings.push([b.x,b.y,b.c,this.frame]);return}
   const mine=this.balls.filter(b=>b.on&&b.c===c);if(!mine.length)return;const b=mine[(k>>1)%mine.length];
   let best=null,bd=1e9;for(const o of this.balls){if(!o.on||o.c===c)continue;const d=Math.hypot(o.x-b.x,o.y-b.y);if(d<bd){bd=d;best=o}}
   if(!best)return;b.chase=best;b.chaseT=40;b.flash=Math.max(b.flash,.5);
   if(k%3===0)this.rings.push([b.x,b.y,c,this.frame])}
  random(){this.seed=(Math.imul(1664525,this.seed)+1013904223)>>>0;return this.seed/4294967296}
- scene(q){const n=activeCount(q),set=n>=6?ACT[2]:n>=4?ACT[1]:n>=2?ACT[0]:[];
-  for(const b of this.balls){const want=set.includes(b.i);if(want&&!b.on){b.on=true;b.flash=1;b.vx=b.vy=0;this.rings.push([b.x,b.y,b.c,this.frame])}if(!want&&b.on){b.on=false;b.chaseT=0}
-   b.s+=b.on?Math.min(.08,1-b.s):-Math.min(.05,b.s)}}
- move(lo,q){const dt=1/FPS,B=this.balls,A=this.a;this.events=[];const hot=q>.33&&q<.8;
+ scene(q){
+  for(const b of this.balls){const want=q>=APPEAR[b.i]&&q<ENDQ;if(want&&!b.on){b.s=Math.max(b.s,.2);b.on=true;b.flash=1;const a=this.random()*6.283;b.vx=Math.cos(a)*50;b.vy=Math.sin(a)*50;b.kick=8;this.rings.push([b.x,b.y,b.c,this.frame]);this.plant(b.x,b.y,b.c,acorn,1,1);this.pulse=Math.max(this.pulse||0,.6)}
+   if(!want&&b.on){b.on=false;b.chaseT=0;b.flash=1;this.rings.push([b.x,b.y,b.c,this.frame]);this.pulse=1}
+   b.s+=b.on?Math.min(.08,1-b.s):-Math.min(.035,b.s)}}
+ move(lo,q){const dt=1/FPS,B=this.balls,A=this.a;this.events=[];const hot=q>.30&&q<FINALE,fin=q>=FINALE;
   for(const b of B){b.px=b.x;b.py=b.y;b.flash*=.82;if(!b.on){b.vx*=.9;b.vy*=.9;b.x+=b.vx*dt;b.y+=b.vy*dt;continue}
    let tx,ty,k=.08;
-   if(b.chaseT>0&&b.chase&&b.chase.on){b.chaseT--;const dx=b.chase.x-b.x,dy=b.chase.y-b.y,d=Math.hypot(dx,dy)||1,s=(hot?66:46)+lo*.12;tx=dx/d*s;ty=dy/d*s;k=.2;b.h=Math.atan2(dy,dx)}
+   if(fin){const dx=90-b.x,dy=90-b.y,d=Math.hypot(dx,dy)||1,rad=d>14?38:-20,tan=58+lo*.1;tx=dx/d*rad-dy/d*tan;ty=dy/d*rad+dx/d*tan;k=.12}
+   else if(b.chaseT>0&&b.chase&&b.chase.on){b.chaseT--;const dx=b.chase.x-b.x,dy=b.chase.y-b.y,d=Math.hypot(dx,dy)||1,s=(hot?66:46)+lo*.12;tx=dx/d*s;ty=dy/d*s;k=.2;b.h=Math.atan2(dy,dx)}
    else{b.h+=(this.random()-.5)*.9;const s=(hot?24:16)+(10-b.r)*1.8+lo*.1;tx=Math.cos(b.h)*s;ty=Math.sin(b.h)*s}
    if(b.kick>0){b.kick--;k=.01}
    b.vx+=(tx-b.vx)*k;b.vy+=(ty-b.vy)*k;b.x+=b.vx*dt;b.y+=b.vy*dt;
@@ -172,17 +174,24 @@ const SHOW=COMMON+`
 uniform sampler2D dye,live;uniform float lo,mi,hi,pr;uniform vec4 rings[12];uniform float started;uniform vec4 balls[6];uniform vec4 bvel[6];uniform vec2 lev;uniform float kick;
 vec4 L(vec2 u){float e=1./180.;vec4 s=texture2D(live,u)*.25;s+=(texture2D(live,u+vec2(e,0))+texture2D(live,u-vec2(e,0))+texture2D(live,u+vec2(0,e))+texture2D(live,u-vec2(0,e)))*.125;s+=(texture2D(live,u+vec2(e,e))+texture2D(live,u-vec2(e,e))+texture2D(live,u+vec2(e,-e))+texture2D(live,u-vec2(e,-e)))*.0625;return s;}
 float F(vec2 u){vec4 l=L(u);return l.r+l.g+l.b;}
+float caus(vec2 p,float t){vec2 i=p;float c=1.,inten=.005;
+ for(int n=0;n<4;n++){float tt=t*(1.-(3.5/float(n+1)));i=p+vec2(cos(tt-i.x)+sin(tt+i.y),sin(tt-i.y)+cos(tt+i.x));c+=1./length(vec2(p.x/(sin(i.x+tt)/inten),p.y/(cos(i.y+tt)/inten)));}
+ c/=4.;c=clamp(1.17-pow(max(c,0.),1.4),0.,1.);return pow(c,8.);}
 vec3 film(float x){return .5+.5*cos(6.2832*(x+vec3(0.,.33,.67)));}
 void main(){
  C1=mix(C1,vec3(.40,.34,1.),lev.x*.6);C2=mix(C2,vec3(1.,.14,.46),lev.y*.6);
- vec2 u=gl_FragCoord.xy/res;u+=(vec2(h21(vec2(T,1.3)),h21(vec2(T,2.7)))-.5)*kick*.007;vec2 p=u-CEN;float r=length(p),ang=atan(p.y,p.x);
- float px=1./res.x;
+ float Sz=min(res.x,res.y);vec2 u=(gl_FragCoord.xy-(res-Sz)*.5)/Sz;u+=(vec2(h21(vec2(T,1.3)),h21(vec2(T,2.7)))-.5)*kick*.007;vec2 p=u-CEN;float r=length(p),ang=atan(p.y,p.x);
+ float px=1./Sz;
  // 背景：深い海
- vec3 col=mix(vec3(.012,.016,.040),vec3(.004,.006,.018),smoothstep(.0,.75,r));
- col+=vec3(.02,.05,.07)*fbm(u*4.+T*.02)*smoothstep(.75,.45,r);
- // 皿の外の淡い照り返し
- vec4 dOut=texture2D(dye,CEN+p*(R*.96/max(r,1e-3)));
- col+=(C1*dOut.r+C2*dOut.g+C3*dOut.b)*.12*exp(-(r-R)*22.)*step(R,r);
+ // 皿の外：水底のゆらめく光と、皿からこぼれる色
+ vec3 col=mix(vec3(.022,.024,.066),vec3(.005,.005,.016),smoothstep(.25,1.2,r));
+ vec4 dOut=texture2D(dye,CEN+p*(R*.95/max(r,1e-3)));
+ vec3 spill=C1*dOut.r+C2*dOut.g+C3*dOut.b;
+ float cs=caus(u*4.2+vec2(3.1,7.7),T*.28);
+ col+=(vec3(.10,.12,.32)+spill*.8)*cs*.17*smoothstep(1.25,.48,r);
+ col+=spill*.20*exp(-max(r-R,0.)*8.);
+ col+=spill*(.5+.5*sin((r-T*.15)*80.))*kick*.12*exp(-max(r-R,0.)*4.);
+ col+=vec3(.25,.3,.6)*.03*(.5+.5*sin(ang*3.+T*.2+fbm(u*2.)*4.))*smoothstep(1.2,.5,r);
  if(r<R){
   // 生体の高さ場 → 法線（ゲル状の盛り上がり）
   float e=1.2/180.;
@@ -196,7 +205,7 @@ void main(){
   float s0=sqrt(d.r*d.g)*2.4+d.b*.8;
   float seam=smoothstep(.08,.3,s0)*(1.-smoothstep(.38,.75,s0));
   vec3 dyeCol=C1*d.r*1.15+C2*d.g*1.05+C3*d.b*1.0;
-  vec3 inner=vec3(.010,.018,.045)+vec3(.02,.03,.08)*(1.-r/R);
+  vec3 inner=vec3(.010,.016,.045)+vec3(.02,.03,.08)*(1.-r/R)+vec3(.05,.07,.16)*caus(u*6.5,T*.33)*.35;
   col=inner+dyeCol*.78;
   col+=film(s0*1.3+T*.05+fbm(uu*9.)*.5)*0.;col+=mix(vec3(1.,.9,.72),film(s0*.6+T*.03),.18)*seam*.2*(.6+mi*.6);
   // 生きている細胞
@@ -258,7 +267,7 @@ void main(){
  col*=1.+kick*.35;
  col=1.-exp(-col*1.25);
  col=pow(col,vec3(.95));
- col=mix(col,vec3(.012,.016,.043),smoothstep(.5,.707,r));
+ vec2 sc=gl_FragCoord.xy/res-.5;col*=1.-.55*dot(sc,sc)*2.;
  col+=(h21(gl_FragCoord.xy+T)-.5)/255.;
  gl_FragColor=vec4(col,1.);}`;
 
@@ -274,7 +283,7 @@ try{if(!gl)throw new Error('no webgl');
  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error('fbo');
 }catch(e){console.warn('WebGL fallback:',e);gl=null;const c2=canvas.cloneNode(true);canvas.replaceWith(c2);canvas=c2;ctx2=canvas.getContext('2d')}
 
-function resize(){const d=Math.min(2,devicePixelRatio||1),w=Math.round(canvas.clientWidth*d)||360;if(canvas.width!==w){canvas.width=canvas.height=w}}
+function resize(){const d=Math.min(2,devicePixelRatio||1),w=Math.round(canvas.clientWidth*d)||360,h=Math.round(canvas.clientHeight*d)||360;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}}
 addEventListener('resize',resize);resize();
 
 /* ---------- 音：Web Audio を主に、だめなら audio 要素 ---------- */
@@ -310,7 +319,7 @@ function upload(){const a=sim.a,g=sim.age;for(let i=0;i<S;i++){const v=a[i],o=i*
 const ringArr=new Float32Array(48),ballArr=new Float32Array(24),bvArr=new Float32Array(24);
 const COL=[[0,0,0],[41,178,255],[255,84,56],[255,219,158]];
 let img2=null,off=null;
-function draw2d(){const W=canvas.width;if(!off){off=document.createElement('canvas');off.width=off.height=N;img2=off.getContext('2d').createImageData(N,N)}
+function draw2d(){const CW=canvas.width,CH=canvas.height,W=Math.min(CW,CH);ctx2.setTransform(1,0,0,1,0,0);ctx2.fillStyle='#03040b';ctx2.fillRect(0,0,CW,CH);ctx2.setTransform(1,0,0,1,(CW-W)/2,(CH-W)/2);if(!off){off=document.createElement('canvas');off.width=off.height=N;img2=off.getContext('2d').createImageData(N,N)}
  const d=img2.data;for(let i=0;i<S;i++){const v=sim.a[i],o=i*4,c=COL[v];d[o]=v?c[0]:7;d[o+1]=v?c[1]:14;d[o+2]=v?c[2]:23;d[o+3]=255}
  off.getContext('2d').putImageData(img2,0,0);const g=ctx2;g.fillStyle='#03040b';g.fillRect(0,0,W,W);g.save();g.beginPath();g.arc(W/2,W/2,W*.472,0,7);g.clip();g.imageSmoothingEnabled=false;g.drawImage(off,0,0,W,W);g.restore();
  g.strokeStyle='#8fb3c0aa';g.lineWidth=W/300;g.beginPath();g.arc(W/2,W/2,W*.472,0,7);g.stroke();
@@ -356,7 +365,7 @@ const bar=$('bar');let drag=false;const seek=e=>{const r=bar.getBoundingClientRe
 bar.addEventListener('pointerdown',e=>{drag=true;try{bar.setPointerCapture(e.pointerId)}catch(_){}seek(e)});bar.addEventListener('pointermove',e=>drag&&seek(e));bar.addEventListener('pointerup',()=>drag=false);
 function addInput(e){inputs.splice(inIdx,0,e)}
 let grab=null;
-const simXY=e=>{const r=canvas.getBoundingClientRect();return[(e.clientX-r.left)*N/r.width,(e.clientY-r.top)*N/r.height]};
+const simXY=e=>{const r=canvas.getBoundingClientRect(),S=Math.min(r.width,r.height),ox=r.left+(r.width-S)/2,oy=r.top+(r.height-S)/2;return[(e.clientX-ox)*N/S,(e.clientY-oy)*N/S]};
 canvas.addEventListener('pointerdown',e=>{const[x,y]=simXY(e);
  if(!started||!playing){start();return}
  let hit=null,hd=1e9;for(const b of sim.balls){if(!b.on)continue;const d=Math.hypot(b.x-x,b.y-y);if(d<b.r*b.s+6&&d<hd){hd=d;hit=b}}
