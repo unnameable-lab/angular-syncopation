@@ -380,15 +380,17 @@ canvas.addEventListener('pointercancel',()=>grab=null);
 /* ---------- 衝突の音・進化の知らせ ---------- */
 const PENT=[329.63,392,440,493.88,587.33,659.25,783.99,880,987.77,1174.66];// Eマイナー・ペンタトニック
 let lastBell=0,toastT=null;
-function bell(freq,vol,dec=1.1){if(!actx||!master||actx.state!=='running')return;const t=actx.currentTime;
- const o=actx.createOscillator(),o2=actx.createOscillator(),g=actx.createGain(),g2=actx.createGain();
- o.type='sine';o2.type='sine';o.frequency.value=freq;o2.frequency.value=freq*2.76;g2.gain.value=.18;
- g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+dec);
- o.connect(g);o2.connect(g2);g2.connect(g);g.connect(master);o.start(t);o2.start(t);o.stop(t+dec+.05);o2.stop(t+dec+.05)}
+// 水滴のような短い音（上へ跳ねるサイン波＋ローパス）。鈴の倍音はやめた
+function drop(freq,vol,len=.14){if(!actx||!master||actx.state!=='running')return;const t=actx.currentTime;
+ const o=actx.createOscillator(),g=actx.createGain(),f=actx.createBiquadFilter();
+ o.type='sine';o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(freq*1.7,t+.045);
+ f.type='lowpass';f.frequency.value=2400;f.Q.value=.3;
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.003);g.gain.exponentialRampToValueAtTime(.0001,t+len);
+ o.connect(f);f.connect(g);g.connect(master);o.start(t);o.stop(t+len+.03)}
 function react(s){const now=performance.now();
- for(const [x,y,nx,ny,ca,cb,imp,rr] of s.events){if(now-lastBell<70)continue;lastBell=now;
-  const k=Math.max(0,Math.min(9,Math.round(9-(rr-10)*.6+(ca===cb?0:1)+(x>90?1:0))));bell(PENT[k],.05+imp*.09)}
- for(const [c,L] of s.evo){const base=c===1?0:2;[0,2,4].forEach((d,i)=>setTimeout(()=>bell(PENT[base+d]*(L>1?2:1),.08,1.8),i*90));
+ for(const [x,y,nx,ny,ca,cb,imp,rr] of s.events){if(imp<.22||now-lastBell<150)continue;lastBell=now;
+  const k=Math.max(0,Math.min(6,Math.round(6-(rr-10)*.4+(x>90?1:0))));drop(PENT[k]*1.,.025+imp*.035)}
+ for(const [c,L] of s.evo){const base=c===1?2:4;[0,2,4].forEach((d,i)=>setTimeout(()=>drop(PENT[base+d],.05,.25),i*110));
   toast(`${c===1?'青':'朱'}が進化：${EVOTXT[L]}`,c)}}
 function toast(msg,c){const el=$('toast');el.textContent=msg;el.style.color=c===1?'#9fd8ff':'#ffb3a0';el.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>el.style.opacity=0,2600)}
 let lastEvo='';
