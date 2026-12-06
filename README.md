@@ -1,6 +1,6 @@
 # Angular Syncopation
 
-水色と橙、二つの群体のライフゲームと、皿の中をさまようガラス玉。
+青と朱、二つの群体のライフゲームと、皿の中をさまようガラス玉。
 
 **公開ページ:** https://unnameable-lab.github.io/angular-syncopation/
 
