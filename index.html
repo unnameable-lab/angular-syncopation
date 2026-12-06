@@ -83,10 +83,10 @@ function palMix(q){if(PFIX){Object.assign(PAL,PFIX);return}
  PAL.n1=m<.5?A.n1:B.n1;PAL.n2=m<.5?A.n2:B.n2}
 const EVO=[0,650,2100];// 食べた数で進化：Lv1=6つ並んでも生まれる(B36)、Lv2=玉が大きくなる
 const EVOTXT=['','6つ並んでも生まれるようになった','玉が大きくなった'];
-const APPEAR=[0,.006,.016,.022,.032,.038],FINALE=.855,ENDQ=.968;// 0〜4秒で6つが次々現れ、終盤は渦→一斉に消える
+const APPEAR=[.005,.005,.005,.005,.005,.005],FINALE=.855,ENDQ=.968;// 0〜4秒で6つが次々現れ、終盤は渦→一斉に消える
 class Tide{
  constructor(sc){this.s=sc;this.a=new Uint8Array(S);this.next=new Uint8Array(S);this.age=new Uint8Array(S);this.frame=-1;this.h=0;this.clock=0;this.rings=[];this.band=[0,0,0];this.seed=1964;
-  this.balls=[[48,68,1,9],[54,120,1,6.5],[34,96,1,5],[132,62,2,9],[126,116,2,6.5],[148,92,2,5]].map(([x,y,c,r],i)=>({i,x,y,px:x,py:y,vx:0,vy:0,h:i*1.7,c,r,flash:0,chase:null,chaseT:0,on:i===0||i===3,s:i===0||i===3?1:0}));
+  this.balls=[[1,9],[1,6.5],[1,5],[2,9],[2,6.5],[2,5]].map(([c,r],i)=>{const a=(i*2+(i>2?1:0))*Math.PI/6,x=90+Math.cos(a)*7,y=90+Math.sin(a)*7;return{i,x,y,px:x,py:y,vx:0,vy:0,h:a,c,r,flash:0,chase:null,chaseT:0,on:false,s:0}});
   this.events=[];this.eat=[0,0,0];this.lev=[0,0,0];this.evo=[];
   for(let j=0;j<7;j++)for(let k=0;k<2;k++){let x=k?139-j%2*7:40+j%2*7,y=54+j*11;this.plant(x,y,k+1,j%3?glider:acorn,k?-1:1,j%2?1:-1)}}
  plant(x,y,c,pattern=acorn,sx=1,sy=1){for(const [u,v] of pattern){let X=Math.round(x+sx*u),Y=Math.round(y+sy*v);if(Math.hypot(X-90,Y-90)>82)continue;let i=Y*N+X;this.a[i]=c;this.age[i]=0}}
@@ -99,7 +99,7 @@ class Tide{
   if(k%3===0)this.rings.push([b.x,b.y,c,this.frame])}
  random(){this.seed=(Math.imul(1664525,this.seed)+1013904223)>>>0;return this.seed/4294967296}
  scene(q){
-  for(const b of this.balls){const want=q>=APPEAR[b.i]&&q<ENDQ;if(want&&!b.on){b.s=Math.max(b.s,.2);b.on=true;b.flash=1;const a=this.random()*6.283;b.vx=Math.cos(a)*50;b.vy=Math.sin(a)*50;b.kick=8;this.rings.push([b.x,b.y,b.c,this.frame]);this.plant(b.x,b.y,b.c,acorn,1,1);this.pulse=Math.max(this.pulse||0,.6)}
+  for(const b of this.balls){const want=q>=APPEAR[b.i]&&q<ENDQ;if(want&&!b.on){b.s=Math.max(b.s,.2);b.on=true;b.flash=1;const a=Math.atan2(b.y-90,b.x-90);b.vx=Math.cos(a)*95;b.vy=Math.sin(a)*95;b.h=a;b.kick=12;this.rings.push([b.x,b.y,b.c,this.frame]);if(b.i===0)this.rings.push([90,90,3,this.frame]);this.pulse=1}
    if(!want&&b.on){b.on=false;b.chaseT=0;b.flash=1;this.rings.push([b.x,b.y,b.c,this.frame]);this.pulse=1}
    b.s+=b.on?Math.min(.08,1-b.s):-Math.min(.035,b.s)}}
  move(lo,q){const dt=1/FPS,B=this.balls,A=this.a;this.events=[];const hot=q>.30&&q<FINALE,fin=q>=FINALE;
